@@ -6,9 +6,13 @@ import org.assertj.core.api.Assertions.assertThatCode
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -46,7 +50,8 @@ class FastTidspunktSchedulerTest {
         leaderElection: LeaderElectionInterface = FakeLeaderElection { true },
         kjøretidspunkt: LocalTime = LocalTime.now(tidssone).plusHours(1),
         gjentakelse: SchedulerGjentakelse = SchedulerGjentakelse.Daglig,
-    ) = FastTidspunktScheduler(leaderElection, jobb, kjøretidspunkt, tidssone, gjentakelse)
+        sone: ZoneId = tidssone,
+    ) = FastTidspunktScheduler(leaderElection, jobb, kjøretidspunkt, sone, gjentakelse)
         .also { schedulere += it }
 
     @Test
@@ -175,5 +180,62 @@ class FastTidspunktSchedulerTest {
             scheduler.stopp()
             scheduler.stopp()
         }.doesNotThrowAnyException()
+    }
+
+    private val oslo = ZoneId.of("Europe/Oslo")
+
+    private fun osloTid(år: Int, mnd: Int, dag: Int, time: Int, minutt: Int = 0) =
+        ZonedDateTime.of(år, mnd, dag, time, minutt, 0, 0, oslo)
+
+    private fun osloScheduler(kl: LocalTime, gjentakelse: SchedulerGjentakelse) =
+        nyScheduler(FakeJobb(), kjøretidspunkt = kl, gjentakelse = gjentakelse, sone = oslo)
+
+    @Test
+    fun `daglig før kjøretidspunkt gir samme dag`() {
+        val neste = osloScheduler(LocalTime.of(6, 0), SchedulerGjentakelse.Daglig)
+            .finnNesteKjøretidspunkt(osloTid(2026, 12, 3, 5, 59))
+        assertThat(neste).isEqualTo(osloTid(2026, 12, 3, 6))
+    }
+
+    @Test
+    fun `daglig nøyaktig på kjøretidspunkt gir neste dag`() {
+        val neste = osloScheduler(LocalTime.of(6, 0), SchedulerGjentakelse.Daglig)
+            .finnNesteKjøretidspunkt(osloTid(2026, 12, 3, 6))
+        assertThat(neste).isEqualTo(osloTid(2026, 12, 4, 6))
+    }
+
+    @Test
+    fun `ukentlig etter kjøretidspunkt på riktig ukedag ruller til neste uke`() {
+        val neste = osloScheduler(LocalTime.of(6, 0), SchedulerGjentakelse.Ukentlig(DayOfWeek.MONDAY))
+            .finnNesteKjøretidspunkt(osloTid(2026, 12, 7, 7))
+        assertThat(neste).isEqualTo(osloTid(2026, 12, 14, 6))
+    }
+
+    @Test
+    fun `hver N dag følger utgangspunktdato`() {
+        val neste = osloScheduler(LocalTime.of(6, 0), SchedulerGjentakelse.HverNDag(3, LocalDate.of(2026, 12, 1)))
+            .finnNesteKjøretidspunkt(osloTid(2026, 12, 3, 12))
+        assertThat(neste).isEqualTo(osloTid(2026, 12, 4, 6))
+    }
+
+    @Test
+    fun `hver N dag før utgangspunktdato gir utgangspunktdato`() {
+        val neste = osloScheduler(LocalTime.of(6, 0), SchedulerGjentakelse.HverNDag(3, LocalDate.of(2026, 12, 10)))
+            .finnNesteKjøretidspunkt(osloTid(2026, 12, 3, 12))
+        assertThat(neste).isEqualTo(osloTid(2026, 12, 10, 6))
+    }
+
+    @Test
+    fun `sommertid – kjøretidspunkt i hullet flyttes en time frem`() {
+        val neste = osloScheduler(LocalTime.of(2, 30), SchedulerGjentakelse.Daglig)
+            .finnNesteKjøretidspunkt(osloTid(2026, 3, 29, 1))
+        assertThat(neste.toLocalDateTime()).isEqualTo(LocalDateTime.of(2026, 3, 29, 3, 30))
+    }
+
+    @Test
+    fun `vintertid – dobbelt kjøretidspunkt bruker første forekomst`() {
+        val neste = osloScheduler(LocalTime.of(2, 30), SchedulerGjentakelse.Daglig)
+            .finnNesteKjøretidspunkt(osloTid(2026, 10, 25, 1))
+        assertThat(neste.offset).isEqualTo(ZoneOffset.ofHours(2))
     }
 }

@@ -147,7 +147,7 @@ class FastTidspunktScheduler(
         }
     }
 
-    private fun finnNesteKjøretidspunkt(nå: ZonedDateTime): ZonedDateTime {
+    fun finnNesteKjøretidspunkt(nå: ZonedDateTime): ZonedDateTime {
         var dato = finnNesteGyldigeDato(nå.toLocalDate())
         var nesteKjøring = dato.atTime(kjøretidspunkt).atZone(tidssone)
 
