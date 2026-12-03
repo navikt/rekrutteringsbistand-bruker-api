@@ -15,7 +15,7 @@ class TilbakemeldingerOpprydningScheduler(
 ) : ScheduledTask, Scheduler {
 
     companion object {
-        private const val ANTALL_MÅNEDER_ETTER_TILBAKEMELDING_NAVN_SLETTES = 2
+        private const val ANTALL_MÅNEDER_ETTER_TILBAKEMELDING_NAVN_SLETTES = 2.toLong()
     }
 
     private val scheduler: Scheduler = FastTidspunktScheduler(
@@ -45,19 +45,15 @@ class TilbakemeldingerOpprydningScheduler(
     }
 
     private fun slettNavnFraTilbakemeldinger() {
-        val tilbakemeldingerSomSkalFåSlettetNavn =
-            tilbakemeldingerRepository.hentTilbakemeldingerDatoPassertMedAngittTid(
-                ANTALL_MÅNEDER_ETTER_TILBAKEMELDING_NAVN_SLETTES.toLong(),
-                0
-            ).filter { it.navn != null }
-        if (tilbakemeldingerSomSkalFåSlettetNavn.isEmpty()) {
+        log.info("Start sletting av navn (identer) fra tilbakemeldinger")
+        val antallTilbakemeldingerMedSlettetNavn = tilbakemeldingerRepository.slettNavnFraTilbakemeldingerEldreEnnAngittTid(ANTALL_MÅNEDER_ETTER_TILBAKEMELDING_NAVN_SLETTES,
+            0)
+        if (antallTilbakemeldingerMedSlettetNavn == 0) {
             log.info("Ingen tilbakemeldinger å slette navn (ident) fra")
-            return
-        }
-        val tilbakemeldingIder = tilbakemeldingerSomSkalFåSlettetNavn.map { it.id }
 
-        log.info("Start opprydning/sletting av navn (identer) fra tilbakemeldinger")
-        val antallTilbakemeldingerMedSlettetNavn = tilbakemeldingerRepository.slettNavnBatch(tilbakemeldingIder)
-        log.info("${antallTilbakemeldingerMedSlettetNavn} tilbakemelding(er) eldre enn ${ANTALL_MÅNEDER_ETTER_TILBAKEMELDING_NAVN_SLETTES} måneder har fått navn (ident) slettet")
+        } else {
+            log.info("${antallTilbakemeldingerMedSlettetNavn} tilbakemelding(er) eldre enn ${ANTALL_MÅNEDER_ETTER_TILBAKEMELDING_NAVN_SLETTES} måneder har fått navn (ident) slettet")
+
+        }
     }
 }
