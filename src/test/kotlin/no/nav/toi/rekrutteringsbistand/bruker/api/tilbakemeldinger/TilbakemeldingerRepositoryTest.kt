@@ -1,12 +1,14 @@
 package no.nav.toi.rekrutteringsbistand.bruker.api.tilbakemeldinger
 
-import no.nav.toi.rekrutteringsbistand.bruker.api.nyheter.TestRunningApplication
+import no.nav.toi.rekrutteringsbistand.bruker.api.TestRunningApplication
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import java.time.LocalDateTime
 import javax.sql.DataSource
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -14,6 +16,35 @@ class TilbakemeldingerRepositoryTest : TestRunningApplication() {
 
     lateinit var tilbakemeldingerRepository: TilbakemeldingerRepository
     lateinit var dataSource: DataSource
+
+    // Testdata for å slippe å definere tilbakemeldinger i hver test
+    private val tilbakemeldingMedNavn = Tilbakemelding(
+        navn = "A123456",
+        tilbakemelding = "Savner filter på arbeidssted",
+        kategori = TilbakemeldingKategori.REKRUTTERINGSTREFF,
+    )
+
+    private val annenTilbakemeldingMedNavn = Tilbakemelding(
+        navn = "B123456",
+        tilbakemelding = "Vanskelig å finne stillingsoppdrag",
+        kategori = TilbakemeldingKategori.STILLINGSOPPDRAG,
+    )
+
+    private val anonymTilbakemelding = Tilbakemelding(
+        navn = null,
+        tilbakemelding = "Anonym tilbakemelding",
+        kategori = TilbakemeldingKategori.ANNET,
+    )
+
+    private val behandletTilbakemelding = Tilbakemelding(
+        navn = "C123456",
+        tilbakemelding = "Ønsker eksport til Excel",
+        kategori = TilbakemeldingKategori.STILLINGSOPPDRAG,
+        status = TilbakemeldingStatus.VURDERING,
+        trelloLenke = "https://trello.com/c/x",
+    )
+
+    private val ANTALL_MÅNEDER_ETTER_TILBAKEMELDING_NAVN_SLETTES = 2.toLong()
 
     @BeforeAll
     fun setup() {
@@ -23,9 +54,7 @@ class TilbakemeldingerRepositoryTest : TestRunningApplication() {
 
     @AfterEach
     fun cleanup() {
-        dataSource.connection.use {
-            it.prepareStatement("DELETE FROM tilbakemeldinger").executeUpdate()
-        }
+        testDatabase.slettAlleTilbakemeldinger()
     }
 
     @Test
@@ -204,5 +233,128 @@ class TilbakemeldingerRepositoryTest : TestRunningApplication() {
 
         val (tilbakemeldinger, _) = tilbakemeldingerRepository.hentSide(1)
         assertTrue(tilbakemeldinger.none { it.id == lagret.id })
+    }
+
+    @Test
+    fun `slettNavnFraTilbakemeldingerEldreEnnAngittTid sletter navn for gamle tilbakemeldinger og returnerer antall`() {
+        val tilbakemelding = tilbakemeldingerRepository.opprett(tilbakemeldingMedNavn)
+        val annenTilbakemelding = tilbakemeldingerRepository.opprett(annenTilbakemeldingMedNavn)
+
+        testDatabase.settTilbakemeldingDato(tilbakemelding.id, LocalDateTime.now().minusMonths(ANTALL_MÅNEDER_ETTER_TILBAKEMELDING_NAVN_SLETTES).minusDays(1))
+        testDatabase.settTilbakemeldingDato(annenTilbakemelding.id, LocalDateTime.now().minusMonths(ANTALL_MÅNEDER_ETTER_TILBAKEMELDING_NAVN_SLETTES).minusDays(1))
+
+        val antallSlettede = tilbakemeldingerRepository.slettNavnFraTilbakemeldingerEldreEnnAngittTid(ANTALL_MÅNEDER_ETTER_TILBAKEMELDING_NAVN_SLETTES, 0)
+
+        assertEquals(2, antallSlettede)
+        assertNull(testDatabase.hentTilbakemelding(tilbakemelding.id).navn)
+        assertNull(testDatabase.hentTilbakemelding(annenTilbakemelding.id).navn)
+    }
+
+    @Test
+    fun `slettNavnFraTilbakemeldingerEldreEnnAngittTid returnerer 0 og endrer ingenting dersom ingen tilbakemeldinger er gamle nok`() {
+        val tilbakemelding = tilbakemeldingerRepository.opprett(tilbakemeldingMedNavn)
+        val annenTilbakemelding = tilbakemeldingerRepository.opprett(annenTilbakemeldingMedNavn)
+
+        testDatabase.settTilbakemeldingDato(tilbakemelding.id, LocalDateTime.now())
+        testDatabase.settTilbakemeldingDato(annenTilbakemelding.id, LocalDateTime.now())
+
+        val antallSlettede = tilbakemeldingerRepository.slettNavnFraTilbakemeldingerEldreEnnAngittTid(ANTALL_MÅNEDER_ETTER_TILBAKEMELDING_NAVN_SLETTES, 0)
+
+        assertEquals(0, antallSlettede)
+        assertEquals(tilbakemeldingMedNavn.navn, testDatabase.hentTilbakemelding(tilbakemelding.id).navn)
+        assertEquals(annenTilbakemeldingMedNavn.navn, testDatabase.hentTilbakemelding(annenTilbakemelding.id).navn)
+    }
+
+    @Test
+    fun `slettNavnFraTilbakemeldingerEldreEnnAngittTid beholder øvrige felter`() {
+        val tilbakemelding = tilbakemeldingerRepository.opprett(tilbakemeldingMedNavn)
+        testDatabase.settTilbakemeldingDato(tilbakemelding.id, LocalDateTime.now().minusMonths(ANTALL_MÅNEDER_ETTER_TILBAKEMELDING_NAVN_SLETTES).minusDays(1))
+
+        val tilbakemeldingFørSletting = testDatabase.hentTilbakemelding(tilbakemelding.id)
+
+        tilbakemeldingerRepository.slettNavnFraTilbakemeldingerEldreEnnAngittTid(ANTALL_MÅNEDER_ETTER_TILBAKEMELDING_NAVN_SLETTES, 0)
+
+        assertEquals(tilbakemeldingFørSletting.copy(navn = null), testDatabase.hentTilbakemelding(tilbakemelding.id))
+    }
+
+    @Test
+    fun `slettNavnFraTilbakemeldingerEldreEnnAngittTid teller ikke rader der navn allerede er null`() {
+        val anonymTilbakemelding = tilbakemeldingerRepository.opprett(anonymTilbakemelding)
+        val navngittTilbakemelding = tilbakemeldingerRepository.opprett(tilbakemeldingMedNavn)
+
+        testDatabase.settTilbakemeldingDato(anonymTilbakemelding.id, LocalDateTime.now().minusMonths(ANTALL_MÅNEDER_ETTER_TILBAKEMELDING_NAVN_SLETTES).minusDays(1))
+        testDatabase.settTilbakemeldingDato(navngittTilbakemelding.id, LocalDateTime.now().minusMonths(ANTALL_MÅNEDER_ETTER_TILBAKEMELDING_NAVN_SLETTES).minusDays(1))
+
+        val antallSlettede = tilbakemeldingerRepository.slettNavnFraTilbakemeldingerEldreEnnAngittTid(ANTALL_MÅNEDER_ETTER_TILBAKEMELDING_NAVN_SLETTES, 0)
+
+        assertEquals(1, antallSlettede)
+        assertNull(testDatabase.hentTilbakemelding(anonymTilbakemelding.id).navn)
+        assertNull(testDatabase.hentTilbakemelding(navngittTilbakemelding.id).navn)
+    }
+
+    @Test
+    fun `slettNavnFraTilbakemeldingerEldreEnnAngittTid sletter kun tilbakemeldinger eldre enn angitte måneder`() {
+        val gammelTilbakemelding = tilbakemeldingerRepository.opprett(tilbakemeldingMedNavn)
+        val nyTilbakemelding = tilbakemeldingerRepository.opprett(annenTilbakemeldingMedNavn)
+
+        testDatabase.settTilbakemeldingDato(gammelTilbakemelding.id, LocalDateTime.now().minusMonths(ANTALL_MÅNEDER_ETTER_TILBAKEMELDING_NAVN_SLETTES).minusDays(1))
+        testDatabase.settTilbakemeldingDato(nyTilbakemelding.id, LocalDateTime.now().minusMonths(ANTALL_MÅNEDER_ETTER_TILBAKEMELDING_NAVN_SLETTES - 3))
+
+        val antallSlettede = tilbakemeldingerRepository.slettNavnFraTilbakemeldingerEldreEnnAngittTid(ANTALL_MÅNEDER_ETTER_TILBAKEMELDING_NAVN_SLETTES, 0)
+
+        assertEquals(1, antallSlettede)
+        assertNull(testDatabase.hentTilbakemelding(gammelTilbakemelding.id).navn)
+        assertEquals(annenTilbakemeldingMedNavn.navn, testDatabase.hentTilbakemelding(nyTilbakemelding.id).navn)
+    }
+
+    @Test
+    fun `slettNavnFraTilbakemeldingerEldreEnnAngittTid sletter kun tilbakemeldinger eldre enn angitte dager`() {
+        val gammelTilbakemelding = tilbakemeldingerRepository.opprett(tilbakemeldingMedNavn)
+        val nyTilbakemelding = tilbakemeldingerRepository.opprett(annenTilbakemeldingMedNavn)
+
+        testDatabase.settTilbakemeldingDato(gammelTilbakemelding.id, LocalDateTime.now().minusDays(10))
+        testDatabase.settTilbakemeldingDato(nyTilbakemelding.id, LocalDateTime.now().minusDays(5))
+
+        val antallSlettede = tilbakemeldingerRepository.slettNavnFraTilbakemeldingerEldreEnnAngittTid(0, 9)
+
+        assertEquals(1, antallSlettede)
+        assertNull(testDatabase.hentTilbakemelding(gammelTilbakemelding.id).navn)
+        assertEquals(annenTilbakemeldingMedNavn.navn, testDatabase.hentTilbakemelding(nyTilbakemelding.id).navn)
+    }
+
+    @Test
+    fun `slettNavnFraTilbakemeldingerEldreEnnAngittTid kombinerer måneder og dager`() {
+        val gammelTilbakemelding = tilbakemeldingerRepository.opprett(tilbakemeldingMedNavn)
+        val nyTilbakemelding = tilbakemeldingerRepository.opprett(annenTilbakemeldingMedNavn)
+
+        testDatabase.settTilbakemeldingDato(gammelTilbakemelding.id, LocalDateTime.now().minusMonths(ANTALL_MÅNEDER_ETTER_TILBAKEMELDING_NAVN_SLETTES).minusDays(20))
+        testDatabase.settTilbakemeldingDato(nyTilbakemelding.id, LocalDateTime.now().minusMonths(ANTALL_MÅNEDER_ETTER_TILBAKEMELDING_NAVN_SLETTES).minusDays(10))
+
+        val antallSlettede = tilbakemeldingerRepository.slettNavnFraTilbakemeldingerEldreEnnAngittTid(ANTALL_MÅNEDER_ETTER_TILBAKEMELDING_NAVN_SLETTES, 15)
+
+        assertEquals(1, antallSlettede)
+        assertNull(testDatabase.hentTilbakemelding(gammelTilbakemelding.id).navn)
+        assertEquals(annenTilbakemeldingMedNavn.navn, testDatabase.hentTilbakemelding(nyTilbakemelding.id).navn)
+    }
+
+    @Test
+    fun `slettNavnFraTilbakemeldingerEldreEnnAngittTid er idempotent`() {
+        val tilbakemelding = tilbakemeldingerRepository.opprett(tilbakemeldingMedNavn)
+        testDatabase.settTilbakemeldingDato(tilbakemelding.id, LocalDateTime.now().minusMonths(ANTALL_MÅNEDER_ETTER_TILBAKEMELDING_NAVN_SLETTES).minusDays(1))
+
+        val førsteKjøring = tilbakemeldingerRepository.slettNavnFraTilbakemeldingerEldreEnnAngittTid(ANTALL_MÅNEDER_ETTER_TILBAKEMELDING_NAVN_SLETTES, 0)
+        val etterFørsteKjøring = testDatabase.hentTilbakemelding(tilbakemelding.id)
+        val andreKjøring = tilbakemeldingerRepository.slettNavnFraTilbakemeldingerEldreEnnAngittTid(ANTALL_MÅNEDER_ETTER_TILBAKEMELDING_NAVN_SLETTES, 0)
+
+        assertEquals(1, førsteKjøring)
+        assertEquals(0, andreKjøring)
+        assertEquals(etterFørsteKjøring, testDatabase.hentTilbakemelding(tilbakemelding.id))
+    }
+
+    @Test
+    fun `slettNavnFraTilbakemeldingerEldreEnnAngittTid returnerer 0 når tabellen er tom`() {
+        val antallSlettede = tilbakemeldingerRepository.slettNavnFraTilbakemeldingerEldreEnnAngittTid(ANTALL_MÅNEDER_ETTER_TILBAKEMELDING_NAVN_SLETTES, 0)
+
+        assertEquals(0, antallSlettede)
     }
 }

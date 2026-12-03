@@ -102,6 +102,25 @@ class TilbakemeldingerRepository(private val dataSource: DataSource) {
             }
         }
 
+    fun slettNavnFraTilbakemeldingerEldreEnnAngittTid(måneder: Long, dager: Long): Int {
+        val cutoffDato = LocalDateTime.now()
+            .minusMonths(måneder)
+            .minusDays(dager)
+
+        return dataSource.connection.use { c ->
+            c.prepareStatement(
+                """
+                UPDATE $TABLE
+                SET $COL_NAVN = NULL
+                WHERE $COL_DATO < ? AND $COL_NAVN IS NOT NULL
+                """.trimIndent()
+            ).use { ps ->
+                ps.setTimestamp(1, Timestamp.from(cutoffDato.atZone(ZoneId.of("Europe/Oslo")).toInstant()))
+                ps.executeUpdate()
+            }
+        }
+    }
+
     private fun ResultSet.toTilbakemelding(): Tilbakemelding =
         Tilbakemelding(
             id = getObject(COL_ID, UUID::class.java),
