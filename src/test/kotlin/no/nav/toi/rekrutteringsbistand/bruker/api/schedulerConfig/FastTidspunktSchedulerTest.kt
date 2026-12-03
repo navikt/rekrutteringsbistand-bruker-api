@@ -190,6 +190,7 @@ class FastTidspunktSchedulerTest {
     private fun osloScheduler(kl: LocalTime, gjentakelse: SchedulerGjentakelse) =
         nyScheduler(FakeJobb(), kjøretidspunkt = kl, gjentakelse = gjentakelse, sone = oslo)
 
+    // Tester for beregning av neste kjøretidspunt
     @Test
     fun `daglig før kjøretidspunkt gir samme dag`() {
         val neste = osloScheduler(LocalTime.of(6, 0), SchedulerGjentakelse.Daglig)
@@ -226,14 +227,14 @@ class FastTidspunktSchedulerTest {
     }
 
     @Test
-    fun `sommertid – kjøretidspunkt i hullet flyttes en time frem`() {
+    fun `sommertid – kjøretidspunkt i timen som hoppes over flyttes en time frem`() {
         val neste = osloScheduler(LocalTime.of(2, 30), SchedulerGjentakelse.Daglig)
             .finnNesteKjøretidspunkt(osloTid(2026, 3, 29, 1))
         assertThat(neste.toLocalDateTime()).isEqualTo(LocalDateTime.of(2026, 3, 29, 3, 30))
     }
 
     @Test
-    fun `vintertid – dobbelt kjøretidspunkt bruker første forekomst`() {
+    fun `vintertid – kjøretidspunkt i timen som gjentas bruker første forekomst`() {
         val neste = osloScheduler(LocalTime.of(2, 30), SchedulerGjentakelse.Daglig)
             .finnNesteKjøretidspunkt(osloTid(2026, 10, 25, 1))
         assertThat(neste.offset).isEqualTo(ZoneOffset.ofHours(2))
