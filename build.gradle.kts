@@ -1,5 +1,5 @@
 plugins {
-    kotlin("jvm") version "2.4.0"
+    kotlin("jvm") version "2.5.0"
     id("application")
 }
 
@@ -17,10 +17,10 @@ repositories {
     mavenCentral()
 }
 
-val jacksonVersion = "3.2.3"
-val javalinVersion = "7.2.3"
-val micrometerVersion = "1.17.1"
-val flywayVersion = "13.10.3"
+val jacksonVersion = "3.3.0"
+val javalinVersion = "7.3.0"
+val micrometerVersion = "1.18.0"
+val flywayVersion = "13.14.0"
 val testContainerVersion = "2.0.5"
 
 dependencies {
@@ -35,17 +35,17 @@ dependencies {
     implementation(platform("tools.jackson:jackson-bom:$jacksonVersion"))
     implementation("tools.jackson.module:jackson-module-kotlin")
 
-    implementation("ch.qos.logback:logback-classic:1.6.3")
+    implementation("ch.qos.logback:logback-classic:1.6.8")
     implementation("net.logstash.logback:logstash-logback-encoder:9.0")
     implementation("com.papertrailapp:logback-syslog4j:1.0.0")
 
     implementation("com.auth0:java-jwt:4.6.2")
-    implementation("com.auth0:jwks-rsa:0.23.0")
+    implementation("com.auth0:jwks-rsa:0.24.2")
 
     implementation("org.postgresql:postgresql:42.7.14")
     implementation("org.flywaydb:flyway-core:$flywayVersion")
     runtimeOnly("org.flywaydb:flyway-database-postgresql:$flywayVersion")
-    implementation("com.zaxxer:HikariCP:7.0.2")
+    implementation("com.zaxxer:HikariCP:7.1.0")
 
     testImplementation(kotlin("test"))
     testImplementation("org.testcontainers:testcontainers:${testContainerVersion}")
