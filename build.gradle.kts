@@ -17,7 +17,7 @@ repositories {
     mavenCentral()
 }
 
-val jacksonVersion = "3.3.0"
+val jacksonVersion = "3.3.1"
 val javalinVersion = "7.3.0"
 val micrometerVersion = "1.18.0"
 val flywayVersion = "13.14.0"
