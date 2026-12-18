@@ -42,7 +42,7 @@ dependencies {
     implementation("com.auth0:java-jwt:4.6.2")
     implementation("com.auth0:jwks-rsa:0.24.2")
 
-    implementation("org.postgresql:postgresql:42.7.14")
+    implementation("org.postgresql:postgresql:42.7.15")
     implementation("org.flywaydb:flyway-core:$flywayVersion")
     runtimeOnly("org.flywaydb:flyway-database-postgresql:$flywayVersion")
     implementation("com.zaxxer:HikariCP:7.1.0")
