@@ -19,8 +19,8 @@ repositories {
 
 val jacksonVersion = "3.3.1"
 val javalinVersion = "7.3.0"
-val micrometerVersion = "1.18.0"
-val flywayVersion = "13.14.0"
+val micrometerVersion = "1.18.1"
+val flywayVersion = "13.15.0"
 val testContainerVersion = "2.0.5"
 
 dependencies {
@@ -35,12 +35,12 @@ dependencies {
     implementation(platform("tools.jackson:jackson-bom:$jacksonVersion"))
     implementation("tools.jackson.module:jackson-module-kotlin")
 
-    implementation("ch.qos.logback:logback-classic:1.6.8")
+    implementation("ch.qos.logback:logback-classic:1.6.10")
     implementation("net.logstash.logback:logstash-logback-encoder:9.0")
     implementation("com.papertrailapp:logback-syslog4j:1.0.0")
 
     implementation("com.auth0:java-jwt:4.6.2")
-    implementation("com.auth0:jwks-rsa:0.24.2")
+    implementation("com.auth0:jwks-rsa:0.24.3")
 
     implementation("org.postgresql:postgresql:42.7.15")
     implementation("org.flywaydb:flyway-core:$flywayVersion")
