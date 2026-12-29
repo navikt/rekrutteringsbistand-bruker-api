@@ -51,7 +51,7 @@ dependencies {
     testImplementation("org.testcontainers:testcontainers:${testContainerVersion}")
     testImplementation("org.testcontainers:testcontainers-postgresql:${testContainerVersion}")
     testImplementation("org.assertj:assertj-core:3.27.7")
-    testImplementation("no.nav.security:mock-oauth2-server:8.1.0")
+    testImplementation("no.nav.security:mock-oauth2-server:8.1.1")
 }
 
 tasks.named<Test>("test") {
